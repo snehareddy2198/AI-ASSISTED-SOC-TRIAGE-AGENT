@@ -5,7 +5,7 @@ const port = Number.parseInt(process.env.PORT ?? '3001', 10)
 const serveClient = process.argv.includes('--serve-client')
 const server = createApp({ serveClient }).listen(port, host, () => {
   const address = server.address()
-  console.log(`Signal Loom API listening on http://${host}:${address.port}`)
+  console.log(`ThreatSense API listening on http://${host}:${address.port}`)
 })
 
 for (const signal of ['SIGINT', 'SIGTERM']) {

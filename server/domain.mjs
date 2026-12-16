@@ -174,7 +174,8 @@ export function correlateAlerts(alerts, storyStates = {}, now = Date.now()) {
       }
     }
     const primaryEntity = [...entityCounts.entries()].sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))[0][0]
-    const id = `ST-${digest(primaryEntity)}`
+    const eventFingerprint = [...group].map(alertFingerprint).sort().join('|')
+    const id = `ST-${digest(`${primaryEntity}|${eventFingerprint}`)}`
     const ordered = [...group].sort((left, right) => severityRank[right.severity] - severityRank[left.severity] || Date.parse(right.timestamp) - Date.parse(left.timestamp))
     const lead = ordered[0]
     const eventOrder = [...group].sort((left, right) => Date.parse(left.timestamp) - Date.parse(right.timestamp))
@@ -192,6 +193,12 @@ export function correlateAlerts(alerts, storyStates = {}, now = Date.now()) {
     const confidence = Math.min(98, 58 + Math.min(16, (group.length - 1) * 6) + Math.min(18, (sources.size - 1) * 9))
     const state = storyStates[id] ?? {}
     const technique = lead.technique || eventOrder.find((alert) => alert.technique)?.technique || 'Behavioral correlation'
+    const aiAssessment = group
+      .filter((alert) => alert.aiAnalysis?.status === 'complete')
+      .map((alert) => ({ ...alert.aiAnalysis.result, source: alert.source, alertTitle: alert.title, model: alert.aiAnalysis.model }))
+      .sort((left, right) => severityRank[right.risk] - severityRank[left.risk] || right.confidence - left.confidence)[0] ?? null
+    const aiStatus = aiAssessment ? 'complete' : group.some((alert) => alert.aiAnalysis?.status === 'pending') ? 'pending' : group.some((alert) => alert.aiAnalysis?.status === 'failed') ? 'failed' : 'not-started'
+    const aiError = group.find((alert) => alert.aiAnalysis?.status === 'failed')?.aiAnalysis.error
 
     return {
       id,
@@ -200,6 +207,9 @@ export function correlateAlerts(alerts, storyStates = {}, now = Date.now()) {
       severity,
       score,
       confidence,
+      aiStatus,
+      aiAssessment,
+      aiError,
       age: ageLabel(eventOrder[0].timestamp, now),
       alerts: group.length,
       sources: [...sources].sort(),
@@ -216,6 +226,7 @@ export function correlateAlerts(alerts, storyStates = {}, now = Date.now()) {
         title: alert.title,
         detail: alert.description,
         type: alert.entities.map(entityType).find((type) => type === 'identity') ?? entityType(alert.entities[0]),
+        aiAnalysis: alert.aiAnalysis ?? null,
       })),
     }
   })

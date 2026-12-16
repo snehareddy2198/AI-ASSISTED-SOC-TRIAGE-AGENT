@@ -3,6 +3,7 @@ import express from 'express'
 import { parse } from 'csv-parse/sync'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
+import { analyzeAlert, configuredModel, getAiStatus } from './ai.mjs'
 import { alertFingerprint, correlateAlerts, normalizeRecord } from './domain.mjs'
 import { createStore } from './store.mjs'
 
@@ -26,16 +27,84 @@ function validationMessage(error, index) {
   return `Alert ${index + 1}: ${error.message}`
 }
 
-export function createApp({ store = createStore(), serveClient = false } = {}) {
+export function createApp({
+  store = createStore(),
+  serveClient = false,
+  aiAnalyzer = analyzeAlert,
+  aiStatus = getAiStatus,
+  aiEnabled = process.env.AI_ENABLED !== 'false',
+  aiModel = configuredModel,
+} = {}) {
   const app = express()
+  const analysisQueue = []
+  let activeWorkers = 0
   app.disable('x-powered-by')
   app.use('/api', express.json({ limit: '2mb', type: ['application/json', 'application/*+json'] }))
   app.use('/api', express.text({ limit: '2mb', type: ['text/csv', 'application/csv', 'text/plain'] }))
+
+  async function analyzeQueuedAlerts() {
+    while (analysisQueue.length > 0) {
+      const id = analysisQueue.shift()
+      let alert
+      try {
+        const state = await store.read()
+        alert = state.alerts.find((item) => item.id === id)
+      } catch (error) {
+        console.error(`Could not load alert ${id} for AI analysis.`, error)
+        continue
+      }
+      if (!alert) continue
+      try {
+        const analysis = await aiAnalyzer(alert)
+        await store.update((current) => {
+          const currentAlert = current.alerts.find((item) => item.id === id)
+          if (currentAlert) currentAlert.aiAnalysis = { status: 'complete', model: aiModel, result: analysis }
+        })
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'AI analysis failed.'
+        try {
+          await store.update((current) => {
+            const currentAlert = current.alerts.find((item) => item.id === id)
+            if (currentAlert) currentAlert.aiAnalysis = { status: 'failed', model: aiModel, error: message }
+          })
+        } catch (storeError) {
+          console.error('Could not save the failed AI alert assessment.', storeError)
+        }
+      }
+    }
+  }
+
+  function enqueueAnalyses(ids) {
+    if (!aiEnabled || !aiAnalyzer) return
+    analysisQueue.push(...ids)
+    while (activeWorkers < 2 && analysisQueue.length > 0) {
+      activeWorkers += 1
+      void analyzeQueuedAlerts().finally(() => {
+        activeWorkers -= 1
+        if (analysisQueue.length > 0) enqueueAnalyses([])
+      })
+    }
+  }
 
   app.get('/api/health', async (_request, response, next) => {
     try {
       const state = await store.read()
       response.json({ status: 'ok', alertCount: state.alerts.length, timestamp: new Date().toISOString() })
+    } catch (error) { next(error) }
+  })
+
+  app.get('/api/ai/status', async (_request, response, next) => {
+    try {
+      if (!aiEnabled) return response.json({ enabled: false, available: false, model: aiModel, pending: 0, analyzed: 0, failed: 0 })
+      const [status, state] = await Promise.all([aiStatus(), store.read()])
+      const analyses = state.alerts.map((alert) => alert.aiAnalysis?.status)
+      response.json({
+        enabled: true,
+        ...status,
+        pending: analyses.filter((value) => value === 'pending').length,
+        analyzed: analyses.filter((value) => value === 'complete').length,
+        failed: analyses.filter((value) => value === 'failed').length,
+      })
     } catch (error) { next(error) }
   })
 
@@ -87,17 +156,22 @@ export function createApp({ store = createStore(), serveClient = false } = {}) {
         const known = new Set(state.alerts.map(alertFingerprint))
         let accepted = 0
         let duplicates = 0
+        const analysisIds = []
         for (const alert of alerts) {
           const fingerprint = alertFingerprint(alert)
           if (known.has(fingerprint)) { duplicates += 1; continue }
           known.add(fingerprint)
-          state.alerts.push({ ...alert, id: randomUUID() })
+          const id = randomUUID()
+          state.alerts.push({ ...alert, id, ...(aiEnabled && aiAnalyzer ? { aiAnalysis: { status: 'pending', model: aiModel } } : {}) })
+          analysisIds.push(id)
           accepted += 1
         }
-        return { received: alerts.length, accepted, duplicates, total: state.alerts.length }
+        return { received: alerts.length, accepted, duplicates, total: state.alerts.length, analysisIds }
       })
 
-      response.status(201).json(result)
+      const { analysisIds, ...receipt } = result
+      enqueueAnalyses(analysisIds)
+      response.status(201).json(receipt)
     } catch (error) {
       if (typeof error.code === 'string' && error.code.startsWith('CSV_')) {
         return response.status(400).json({ error: 'CSV is malformed. Check the header, quoting, and row column counts.' })

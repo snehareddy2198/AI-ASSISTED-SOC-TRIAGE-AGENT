@@ -1,6 +1,6 @@
-# Signal Loom
+# ThreatSense
 
-Signal Loom is a local-first SOC triage MVP. It accepts normalized security alerts as JSON or CSV, stores them locally, correlates alerts that share entities in a time window, and ranks the resulting attack stories with visible risk factors.
+ThreatSense is a local-first SOC triage MVP. It accepts normalized security alerts as JSON or CSV, stores them locally, correlates alerts that share entities in a time window, and ranks the resulting attack stories with visible risk factors.
 
 ## Run locally
 
@@ -12,6 +12,19 @@ npm run dev
 ```
 
 Open `http://localhost:5173`. The `dev` command starts both Vite and the API. Vite proxies `/api` requests to `http://127.0.0.1:3001`.
+
+## Automatic local AI alert analysis
+
+ThreatSense sends each newly accepted alert from an API or file import to a local Ollama model for a structured triage assessment (verdict, risk, confidence, rationale, and a suggested next step). Alert content stays on this machine. The AI runs separately from the existing rule-based alert correlation, and its assessment is advisory; it does not automatically contain alerts or replace analyst review.
+
+Install and start [Ollama](https://ollama.com/download), then download the default model in PowerShell:
+
+```powershell
+ollama pull llama3.2:3b
+npm run dev
+```
+
+The default Ollama address is `http://127.0.0.1:11434`. Set `OLLAMA_URL` or `OLLAMA_MODEL` before starting the API to use a different local Ollama instance or installed model. Set `AI_ENABLED=false` to disable AI analysis while keeping rule-based triage available. If Ollama or the model is unavailable, ThreatSense shows its AI status and records the analysis failure without dropping the ingested alert.
 
 ```sh
 npm test
@@ -64,6 +77,6 @@ Alerts are joined when they share a normalized entity and occur within 60 minute
 
 ## Local data and security
 
-The API binds to `127.0.0.1` by default. The JSON store is created at `data/store.json` and is ignored by Git. It contains normalized alert fields and local response state; it is not encrypted. The API has no authentication, tenant isolation, or production authorization layer. Do not expose it to a network or import credentials, tokens, or unnecessary raw event payloads.
+The API binds to `127.0.0.1` by default. The JSON store is created at `data/store.json` and is ignored by Git. It contains normalized alert fields and local response state; it is not encrypted. The API has no authentication, tenant isolation, or production authorization layer. Do not expose it to a network or import credentials, tokens, or unnecessary raw event payloads. AI analysis uses the configured local Ollama service; no alert data is sent to a hosted AI API by this integration.
 
 Vendor-specific live connectors are not included. Export or map tool alerts to the normalized schema and send them to the ingest endpoint; production deployment requires authenticated connectors, access control, encrypted storage, retention policy, and operational monitoring.

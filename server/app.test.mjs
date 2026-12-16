@@ -6,12 +6,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { createApp } from './app.mjs'
+import { correlateAlerts } from './domain.mjs'
 import { createStore } from './store.mjs'
 
 test('ingests, correlates, deduplicates, and persists security alerts', async (context) => {
   const directory = await mkdtemp(join(tmpdir(), 'signal-loom-'))
   const storePath = join(directory, 'store.json')
-  const server = createServer(createApp({ store: createStore({ filePath: storePath, seed: () => [] }) }))
+  const server = createServer(createApp({ store: createStore({ filePath: storePath, seed: () => [] }), aiEnabled: false }))
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   context.after(async () => {
@@ -80,4 +81,64 @@ test('ingests, correlates, deduplicates, and persists security alerts', async (c
   assert.equal(persisted.storyStates[correlated.id].status, 'Contained')
   assert.ok(persisted.storyStates[correlated.id].caseCreatedAt)
   assert.equal(persisted.alerts.find((alert) => alert.sourceEventId === 'csv-4').severity, 'Medium')
+})
+
+test('story IDs stay unique when separate groups share the same entity', () => {
+  const now = Date.parse('2026-10-02T12:00:00Z')
+  const alerts = [
+    { source: 'A', sourceEventId: 'a-1', timestamp: '2026-10-02T10:00:00Z', severity: 'High', title: 'Morning login', description: 'Login from new location', entities: ['user:alice@example.test'], technique: 'T1078' },
+    { source: 'B', sourceEventId: 'b-1', timestamp: '2026-10-02T10:45:00Z', severity: 'High', title: 'Another login', description: 'Repeated sign-in', entities: ['user:alice@example.test'], technique: 'T1078' },
+    { source: 'C', sourceEventId: 'c-1', timestamp: '2026-10-02T12:30:00Z', severity: 'Medium', title: 'Later login', description: 'New failed login', entities: ['user:alice@example.test'], technique: 'T1110' },
+  ]
+
+  const stories = correlateAlerts(alerts, {}, now)
+  assert.equal(stories.length, 2)
+  const ids = stories.map((story) => story.id)
+  assert.equal(new Set(ids).size, ids.length)
+})
+
+test('automatically assesses new alerts and exposes the AI assessment on its story', async (context) => {
+  const directory = await mkdtemp(join(tmpdir(), 'threatsense-ai-'))
+  const server = createServer(createApp({
+    store: createStore({ filePath: join(directory, 'store.json'), seed: () => [] }),
+    aiAnalyzer: async () => ({
+      verdict: 'suspicious',
+      risk: 'High',
+      confidence: 91,
+      rationale: 'The sign-in came from an unfamiliar network.',
+      recommendedAction: 'Verify the sign-in with the account owner.',
+    }),
+    aiStatus: async () => ({ available: true, model: 'test-model' }),
+    aiModel: 'test-model',
+  }))
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  context.after(async () => {
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()))
+    await rm(directory, { recursive: true, force: true })
+  })
+
+  const baseUrl = `http://127.0.0.1:${server.address().port}`
+  const ingest = await fetch(`${baseUrl}/api/alerts`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ source: 'Identity', severity: 'Medium', title: 'Unfamiliar sign-in', entities: ['user:alex'] }),
+  })
+  assert.equal(ingest.status, 201)
+
+  let alerts
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    alerts = await (await fetch(`${baseUrl}/api/alerts`)).json()
+    if (alerts.alerts[0]?.aiAnalysis?.status === 'complete') break
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+  assert.equal(alerts.alerts[0].aiAnalysis.status, 'complete')
+
+  const { stories } = await (await fetch(`${baseUrl}/api/stories`)).json()
+  assert.equal(stories[0].aiStatus, 'complete')
+  assert.equal(stories[0].aiAssessment.verdict, 'suspicious')
+  assert.equal(stories[0].aiAssessment.recommendedAction, 'Verify the sign-in with the account owner.')
+  const status = await (await fetch(`${baseUrl}/api/ai/status`)).json()
+  assert.equal(status.available, true)
+  assert.equal(status.analyzed, 1)
 })
