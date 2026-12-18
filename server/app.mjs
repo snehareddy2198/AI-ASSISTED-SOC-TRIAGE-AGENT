@@ -4,8 +4,9 @@ import { parse } from 'csv-parse/sync'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import { analyzeAlert, configuredModel, getAiStatus } from './ai.mjs'
-import { alertFingerprint, correlateAlerts, normalizeRecord } from './domain.mjs'
+import { alertFingerprint, correlateAlerts, normalizeRecord, simulateIncident } from './domain.mjs'
 import { createStore } from './store.mjs'
+import { installAccess } from './access.mjs'
 
 const statusSchema = z.object({ status: z.enum(['Open', 'Investigating', 'Contained']) })
 const maxBatchSize = 5000
@@ -28,6 +29,7 @@ function validationMessage(error, index) {
 }
 
 export function createApp({
+  access = null,
   store = createStore(),
   serveClient = false,
   aiAnalyzer = analyzeAlert,
@@ -39,8 +41,16 @@ export function createApp({
   const analysisQueue = []
   let activeWorkers = 0
   app.disable('x-powered-by')
+  app.use((_req, res, next) => {
+    res.set({ 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'" })
+    next()
+  })
   app.use('/api', express.json({ limit: '2mb', type: ['application/json', 'application/*+json'] }))
   app.use('/api', express.text({ limit: '2mb', type: ['text/csv', 'application/csv', 'text/plain'] }))
+
+  if (access) installAccess(app, access)
+  else app.get('/api/session', (_req, res) => res.json({ role: 'demo' }))
 
   async function analyzeQueuedAlerts() {
     while (analysisQueue.length > 0) {
@@ -77,7 +87,7 @@ export function createApp({
   function enqueueAnalyses(ids) {
     if (!aiEnabled || !aiAnalyzer) return
     analysisQueue.push(...ids)
-    while (activeWorkers < 2 && analysisQueue.length > 0) {
+    while (activeWorkers < 1 && analysisQueue.length > 0) {
       activeWorkers += 1
       void analyzeQueuedAlerts().finally(() => {
         activeWorkers -= 1
@@ -86,10 +96,48 @@ export function createApp({
     }
   }
 
+  if (access) {
+    const state = store.read()
+    enqueueAnalyses(state.alerts.filter(a => a.aiAnalysis?.status === 'pending').map(a => a.id))
+    app.post('/api/wazuh', (req, res, next) => {
+      const { id, timestamp, rule, agent, data } = req.body ?? {}
+      const level = rule?.level
+      if (res.locals.role !== 'connector') return res.sendStatus(403)
+      if (!Number.isInteger(level) || level < 0 || level > 16 || !id || !timestamp || !rule.description) {
+        return res.status(400).json({ error: 'Expected Wazuh id, timestamp, rule.description and rule.level.' })
+      }
+      const entities = [ ['host', agent?.name], ['ip', data?.srcip], ['user', data?.dstuser] ]
+        .filter(([, value]) => typeof value === 'string' && value.trim())
+        .map(([type, value]) => type + ':' + value.trim())
+      return ingest({
+        source: 'Wazuh', sourceEventId: String(id), timestamp, title: rule.description, entities,
+        technique: rule.mitre?.id?.[0] ?? '',
+        severity: level >= 13 ? 'Critical' : level >= 10 ? 'High' : level >= 7 ? 'Medium' : 'Low',
+      }, res, next)
+    })
+    app.post('/api/admin/retention', (req, res) => {
+      if (res.locals.role !== 'admin') return res.sendStatus(403)
+      const days = req.body?.days
+      if (!Number.isInteger(days) || days < 1 || days > 3650) return res.sendStatus(400)
+      const cutoff = Date.now() - days * 86400000
+      const expired = a => Date.parse(a.timestamp) < cutoff
+      if (req.body.confirm !== true) return res.json({ eligible: store.read().alerts.filter(expired).length })
+      res.json(store.update(current => {
+        const before = current.alerts.length
+        current.alerts = current.alerts.filter(a => !expired(a))
+        const ids = new Set(correlateAlerts(current.alerts).map(s => s.id))
+        for (const id of Object.keys(current.storyStates)) if (!ids.has(id)) delete current.storyStates[id]
+        return { removed: before - current.alerts.length }
+      }))
+    })
+  }
+
   app.get('/api/health', async (_request, response, next) => {
     try {
       const state = await store.read()
-      response.json({ status: 'ok', alertCount: state.alerts.length, timestamp: new Date().toISOString() })
+      response.json({ status: 'ok', alertCount: state.alerts.length, timestamp: new Date().toISOString(),
+        uptimeSeconds: Math.floor(process.uptime()), queued: analysisQueue.length, activeWorkers,
+        failed: state.alerts.filter(a => a.aiAnalysis?.status === 'failed').length })
     } catch (error) { next(error) }
   })
 
@@ -119,12 +167,15 @@ export function createApp({
     try {
       const state = await store.read()
       const stories = correlateAlerts(state.alerts, state.storyStates)
+      const alertCounts = { Critical: 0, High: 0, Medium: 0, Low: 0 }
+      for (const alert of state.alerts) alertCounts[alert.severity]++
       const sourceCounts = state.alerts.reduce((counts, alert) => {
         counts[alert.source] = (counts[alert.source] ?? 0) + 1
         return counts
-      }, {})
+      }, Object.create(null))
       response.json({
         rawAlerts: state.alerts.length,
+        alertCounts,
         stories: stories.length,
         critical: stories.filter((story) => story.severity === 'Critical' && story.status !== 'Contained').length,
         active: stories.filter((story) => story.status !== 'Contained').length,
@@ -142,9 +193,16 @@ export function createApp({
     } catch (error) { next(error) }
   })
 
-  app.post('/api/alerts', async (request, response, next) => {
+  let scenario = 0
+  app.post('/api/demo/simulate', (_request, response, next) =>
+    ingest(simulateIncident(scenario++), response, next, '', true))
+
+  app.post('/api/alerts', (request, response, next) =>
+    ingest(request.body, response, next, request.get('content-type') ?? ''))
+
+  async function ingest(body, response, next, contentType = '', simulated = false) {
     try {
-      const records = inputRecords(request.body, request.get('content-type') ?? '')
+      const records = inputRecords(body, contentType)
       if (records.length === 0) return response.status(400).json({ error: 'The import contains no alert records.' })
       if (records.length > maxBatchSize) return response.status(413).json({ error: `A single import is limited to ${maxBatchSize} alerts.` })
 
@@ -171,6 +229,7 @@ export function createApp({
 
       const { analysisIds, ...receipt } = result
       enqueueAnalyses(analysisIds)
+      if (simulated) receipt.entity = alerts[0].entities[0]
       response.status(201).json(receipt)
     } catch (error) {
       if (typeof error.code === 'string' && error.code.startsWith('CSV_')) {
@@ -181,7 +240,7 @@ export function createApp({
       }
       next(error)
     }
-  })
+  }
 
   app.patch('/api/stories/:id/status', async (request, response, next) => {
     try {

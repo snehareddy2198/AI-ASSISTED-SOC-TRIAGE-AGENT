@@ -1,0 +1,23 @@
+[Unit]
+Description=ThreatSense protected workspace
+After=network.target
+
+[Service]
+User=threatsense
+Group=threatsense
+WorkingDirectory=/var/lib/threatsense
+StateDirectory=threatsense
+StateDirectoryMode=0700
+Environment=NODE_ENV=production
+Environment=HTTPS_ONLY=true
+Environment=TS_CONFIG=/var/lib/threatsense/.threatsense/config.json
+ExecStart=/usr/bin/node /opt/threatsense/server/index.mjs --serve-client --secure
+Restart=on-failure
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target

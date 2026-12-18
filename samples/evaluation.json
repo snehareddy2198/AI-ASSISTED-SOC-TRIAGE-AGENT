@@ -1,0 +1,194 @@
+[
+  {
+    "expected": "benign",
+    "alert": {
+      "source": "Identity",
+      "title": "New country sign-in",
+      "severity": "High",
+      "description": "Travel dates, corporate device certificate and employee confirmation all match.",
+      "entities": [
+        "host:lab-1"
+      ]
+    }
+  },
+  {
+    "expected": "malicious",
+    "alert": {
+      "source": "Identity",
+      "title": "New country sign-in",
+      "severity": "High",
+      "description": "User disavows this login. Audit confirms an unauthorized session and mailbox changes.",
+      "entities": [
+        "host:lab-1"
+      ]
+    }
+  },
+  {
+    "expected": "benign",
+    "alert": {
+      "source": "Endpoint",
+      "title": "Script execution",
+      "severity": "Medium",
+      "description": "Signed inventory job matches the approved package and scheduled change.",
+      "entities": [
+        "host:lab-2"
+      ]
+    }
+  },
+  {
+    "expected": "malicious",
+    "alert": {
+      "source": "Endpoint",
+      "title": "Script execution",
+      "severity": "Medium",
+      "description": "Forensics verified the process executed malicious code and stole credentials.",
+      "entities": [
+        "host:lab-2"
+      ]
+    }
+  },
+  {
+    "expected": "benign",
+    "alert": {
+      "source": "Storage",
+      "title": "Large outbound transfer",
+      "severity": "High",
+      "description": "Backup operator verified the scheduled archive and destination under company control.",
+      "entities": [
+        "host:lab-3"
+      ]
+    }
+  },
+  {
+    "expected": "malicious",
+    "alert": {
+      "source": "Storage",
+      "title": "Large outbound transfer",
+      "severity": "High",
+      "description": "Investigation verified stolen files reached an unauthorized external recipient.",
+      "entities": [
+        "host:lab-3"
+      ]
+    }
+  },
+  {
+    "expected": "benign",
+    "alert": {
+      "source": "IAM",
+      "title": "New administrator assigned",
+      "severity": "Critical",
+      "description": "Two owners approved the temporary assignment and audit logs match the access ticket.",
+      "entities": [
+        "host:lab-4"
+      ]
+    }
+  },
+  {
+    "expected": "malicious",
+    "alert": {
+      "source": "IAM",
+      "title": "New administrator assigned",
+      "severity": "Critical",
+      "description": "Account owner denies the change. Investigators verified the account was taken over and privileges abused.",
+      "entities": [
+        "host:lab-4"
+      ]
+    }
+  },
+  {
+    "expected": "benign",
+    "alert": {
+      "source": "EDR",
+      "title": "File modification burst",
+      "severity": "Critical",
+      "description": "Changes match the approved migration manifest. Integrity checks passed.",
+      "entities": [
+        "host:lab-5"
+      ]
+    }
+  },
+  {
+    "expected": "malicious",
+    "alert": {
+      "source": "EDR",
+      "title": "File modification burst",
+      "severity": "Critical",
+      "description": "Response team verified ransomware encrypted production documents and left a ransom demand.",
+      "entities": [
+        "host:lab-5"
+      ]
+    }
+  },
+  {
+    "expected": "benign",
+    "alert": {
+      "source": "Mail",
+      "title": "Unexpected forwarding rule",
+      "severity": "Medium",
+      "description": "Employee and manager confirmed an approved handover to a shared internal inbox.",
+      "entities": [
+        "host:lab-6"
+      ]
+    }
+  },
+  {
+    "expected": "malicious",
+    "alert": {
+      "source": "Mail",
+      "title": "Unexpected forwarding rule",
+      "severity": "Medium",
+      "description": "Mailbox owner denies the rule and incident responders confirmed messages were stolen.",
+      "entities": [
+        "host:lab-6"
+      ]
+    }
+  },
+  {
+    "expected": "benign",
+    "alert": {
+      "source": "Firewall",
+      "title": "Unusual outbound connections",
+      "severity": "Medium",
+      "description": "Device and destinations match the approved monitoring platform and its documented schedule.",
+      "entities": [
+        "host:lab-7"
+      ]
+    }
+  },
+  {
+    "expected": "malicious",
+    "alert": {
+      "source": "Firewall",
+      "title": "Unusual outbound connections",
+      "severity": "Medium",
+      "description": "Network investigation confirmed active communications with malware infrastructure from an infected device.",
+      "entities": [
+        "host:lab-7"
+      ]
+    }
+  },
+  {
+    "expected": "benign",
+    "alert": {
+      "source": "Cloud",
+      "title": "API key activity",
+      "severity": "Low",
+      "description": "Automation owner verified an approved build used its assigned service identity.",
+      "entities": [
+        "host:lab-8"
+      ]
+    }
+  },
+  {
+    "expected": "malicious",
+    "alert": {
+      "source": "Cloud",
+      "title": "API key activity",
+      "severity": "Low",
+      "description": "A revoked contractor used a stolen key to read private customer records, confirmed by audit.",
+      "entities": [
+        "host:lab-8"
+      ]
+    }
+  }
+]

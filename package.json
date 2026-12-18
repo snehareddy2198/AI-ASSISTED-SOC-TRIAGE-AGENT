@@ -4,6 +4,14 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "setup:secure": "node server/setup.mjs",
+    "secure": "node server/index.mjs --serve-client --secure",
+    "evaluate": "node scripts/evaluate.mjs",
+    "evaluate:sample": "node scripts/evaluate.mjs samples/evaluation.json",
+    "setup:tls": "node scripts/certificate.mjs",
+    "https": "node server/index.mjs --serve-client --secure --https",
+    "test:https": "node scripts/check-https.mjs",
+    "test:browser": "node scripts/browser.mjs",
     "dev": "concurrently -k -n api,web \"npm:api:dev\" \"npm:web:dev\"",
     "api:dev": "node --watch server/index.mjs",
     "web:dev": "vite",
@@ -28,6 +36,7 @@
     "@vitejs/plugin-react": "^6.1.1",
     "concurrently": "^10.0.5",
     "oxlint": "^1.81.0",
+    "playwright": "^1.66.1",
     "typescript": "~6.0.2",
     "vite": "^8.3.0"
   }

@@ -1,0 +1,3 @@
+#!/bin/sh
+set -eu
+exec /usr/bin/node /opt/threatsense/scripts/forward-wazuh.mjs "${1:?Wazuh alert file required}"

@@ -44,9 +44,10 @@ export function createStore({ filePath = defaultFile, seed = createDemoAlerts } 
 
   function update(mutator) {
     const operation = updateQueue.then(async () => {
-      const current = await load()
+      const current = structuredClone(await load())
       const result = await mutator(current)
       await persist(current)
+      state = current
       return structuredClone(result)
     })
     updateQueue = operation.catch(() => {})

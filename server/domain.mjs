@@ -209,6 +209,11 @@ export function correlateAlerts(alerts, storyStates = {}, now = Date.now()) {
       confidence,
       aiStatus,
       aiAssessment,
+      reviewRequired: group.some(alert => {
+        const result = alert.aiAnalysis?.result
+        return Boolean(result && (result.confidence < 60 || result.verdict === 'uncertain' ||
+          (result.verdict === 'benign' && severityRank[alert.severity] >= severityRank.High)))
+      }),
       aiError,
       age: ageLabel(eventOrder[0].timestamp, now),
       alerts: group.length,
@@ -223,6 +228,7 @@ export function correlateAlerts(alerts, storyStates = {}, now = Date.now()) {
         time: new Date(alert.timestamp).toISOString().slice(11, 19),
         timestamp: alert.timestamp,
         source: alert.source,
+        severity: alert.severity,
         title: alert.title,
         detail: alert.description,
         type: alert.entities.map(entityType).find((type) => type === 'identity') ?? entityType(alert.entities[0]),
@@ -238,6 +244,36 @@ export function alertFingerprint(alert) {
   return alert.sourceEventId
     ? `${alert.source.toLowerCase()}:${alert.sourceEventId.toLowerCase()}`
     : digest(JSON.stringify([alert.source, alert.timestamp, alert.title, [...alert.entities].sort()]))
+}
+
+const scenarios = [
+  [
+    ['Entra ID', 'High', 'Sign-in from an unfamiliar device', 'The account signed in from a new device outside its usual hours.', 'T1078'],
+    ['Microsoft 365', 'Critical', 'Bulk mailbox download', 'A new session downloaded hundreds of messages in one minute.', 'T1114'],
+  ],
+  [
+    ['GitHub Audit', 'Medium', 'Workflow permissions changed', 'A build workflow gained access to cloud credentials.', 'T1098'],
+    ['AWS CloudTrail', 'High', 'Unexpected storage access', 'The build account read objects outside its deployment bucket.', 'T1530'],
+  ],
+  [
+    ['Secure Email', 'Medium', 'Suspicious attachment delivered', 'An invoice archive arrived from a previously unseen sender.', 'T1566.001'],
+    ['Defender for Endpoint', 'High', 'Script blocked after attachment opened', 'The mail client launched an unusual script interpreter.', 'T1059'],
+  ],
+  [
+    ['Directory Audit', 'High', 'Privileged group membership changed', 'An inactive account was added to an administrator group.', 'T1098'],
+    ['Defender for Endpoint', 'Critical', 'Remote session on a finance server', 'The newly privileged account opened a remote desktop session.', 'T1021.001'],
+  ],
+]
+
+export function simulateIncident(index, now = Date.now()) {
+  const key = randomUUID()
+  return scenarios[index % scenarios.length].map(([source, severity, title, description, technique], step) => ({
+    source, severity, description, technique,
+    title: `[Simulated] ${title}`,
+    sourceEventId: `sim-${key}-${step}`,
+    entities: [`user:demo-${key.slice(0, 12)}@example.test`],
+    timestamp: new Date(now - (1 - step) * 1000).toISOString(),
+  }))
 }
 
 export function createDemoAlerts(now = Date.now()) {
