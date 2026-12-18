@@ -1,6 +1,6 @@
 # ThreatSense
 
-See [HTTPS, Wazuh and hosting instructions](DEPLOYMENT.md). Run `npm run test:https` after building for an isolated HTTPS integration check. Run `npm run evaluate:sample` to reproduce the 16-case synthetic AI assessment with local Ollama.
+See [HTTPS, Wazuh and hosting instructions](DEPLOYMENT.md). Run `npm run test:https` after building for an isolated HTTPS integration check. Run `npm run evaluate:all` to compare the local model and evidence rules across 32 synthetic alerts. See the [evaluation report](EVALUATION.md) for the results and limitations.
 
 ThreatSense is a local-first SOC triage MVP. It accepts normalized security alerts as JSON or CSV, stores them locally, correlates alerts that share entities in a time window, and ranks the resulting attack stories with visible risk factors.
 
@@ -100,6 +100,8 @@ CSV requires a header row. Common source, event ID, time, priority, title, descr
 - `POST /api/demo/reset` replaces the local store with demo alerts.
 
 ## Correlation and ranking
+
+The dashboard shows a separate review recommendation when an alert description reports confirmed compromise, or when a benign verdict conflicts with disputed high-priority activity. These rules can raise concern. They never lower a model verdict, change its confidence or automatically contain a device. The recommendation and the highest-risk model assessment may refer to different alerts, so each identifies its source. Confirmation language in imported text can be wrong. Always check the original records.
 
 Alerts are joined when they share a normalized entity and occur within 60 minutes. Connected links are transitive. Each alert is indexed once per entity, so grouping is approximately linear in the number of alert/entity pairs. A story's risk score adds severity points, repeated-evidence points, distinct-source points, a sensitive-entity bonus, and a recent-activity bonus; the UI shows each nonzero factor. Correlation confidence is a separate heuristic based on evidence count and source diversity, not a calibrated probability.
 

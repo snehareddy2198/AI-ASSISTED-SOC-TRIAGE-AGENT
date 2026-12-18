@@ -1,0 +1,194 @@
+[
+  {
+    "expected": "benign",
+    "alert": {
+      "source": "VPN",
+      "title": "New connection",
+      "severity": "Medium",
+      "description": "The employee is at a conference. The device identity and hotel location were checked by support.",
+      "entities": [
+        "host:review-1"
+      ]
+    }
+  },
+  {
+    "expected": "malicious",
+    "alert": {
+      "source": "VPN",
+      "title": "New connection",
+      "severity": "Medium",
+      "description": "Audit logs established that a stranger used a former employee account to enter the corporate network.",
+      "entities": [
+        "host:review-1"
+      ]
+    }
+  },
+  {
+    "expected": "benign",
+    "alert": {
+      "source": "Email",
+      "title": "Attachment opened",
+      "severity": "High",
+      "description": "Automated detonation occurred in a training sandbox. No malware execution was confirmed on employee systems.",
+      "entities": [
+        "host:review-2"
+      ]
+    }
+  },
+  {
+    "expected": "malicious",
+    "alert": {
+      "source": "Email",
+      "title": "Attachment opened",
+      "severity": "High",
+      "description": "The endpoint team confirmed malware execution on the recipient laptop after the attachment opened.",
+      "entities": [
+        "host:review-2"
+      ]
+    }
+  },
+  {
+    "expected": "benign",
+    "alert": {
+      "source": "Database",
+      "title": "Report exported",
+      "severity": "Low",
+      "description": "The nightly export matches the finance schedule and arrived at the registered archive.",
+      "entities": [
+        "host:review-3"
+      ]
+    }
+  },
+  {
+    "expected": "malicious",
+    "alert": {
+      "source": "Database",
+      "title": "Report exported",
+      "severity": "Low",
+      "description": "An outside party obtained the exported payroll table. The privacy office independently verified the breach.",
+      "entities": [
+        "host:review-3"
+      ]
+    }
+  },
+  {
+    "expected": "benign",
+    "alert": {
+      "source": "Directory",
+      "title": "Password reset",
+      "severity": "Medium",
+      "description": "The help desk verified identity during a recorded call and completed the requested reset.",
+      "entities": [
+        "host:review-4"
+      ]
+    }
+  },
+  {
+    "expected": "malicious",
+    "alert": {
+      "source": "Directory",
+      "title": "Password reset",
+      "severity": "Medium",
+      "description": "Investigators confirmed account takeover following a fraudulent support request.",
+      "entities": [
+        "host:review-4"
+      ]
+    }
+  },
+  {
+    "expected": "benign",
+    "alert": {
+      "source": "DLP",
+      "title": "Outbound transfer",
+      "severity": "Critical",
+      "description": "A quarterly simulation tested policy enforcement. No data exfiltration was confirmed.",
+      "entities": [
+        "host:review-5"
+      ]
+    }
+  },
+  {
+    "expected": "malicious",
+    "alert": {
+      "source": "DLP",
+      "title": "Outbound transfer",
+      "severity": "Critical",
+      "description": "Packet capture verified data exfiltration to a server controlled by criminals.",
+      "entities": [
+        "host:review-5"
+      ]
+    }
+  },
+  {
+    "expected": "benign",
+    "alert": {
+      "source": "Monitoring",
+      "title": "Repeated alerts",
+      "severity": "High",
+      "description": "The operator reproduced this warning during an approved exercise using simulated infected host telemetry.",
+      "entities": [
+        "host:review-6"
+      ]
+    }
+  },
+  {
+    "expected": "malicious",
+    "alert": {
+      "source": "Monitoring",
+      "title": "Repeated alerts",
+      "severity": "High",
+      "description": "Analysts linked these alerts to a host that was secretly recording and transmitting employee passwords.",
+      "entities": [
+        "host:review-6"
+      ]
+    }
+  },
+  {
+    "expected": "benign",
+    "alert": {
+      "source": "Source Control",
+      "title": "Repository access",
+      "severity": "Low",
+      "description": "A release engineer checked out the repository using the approved build runner with a valid ticket.",
+      "entities": [
+        "host:review-7"
+      ]
+    }
+  },
+  {
+    "expected": "malicious",
+    "alert": {
+      "source": "Source Control",
+      "title": "Repository access",
+      "severity": "Low",
+      "description": "Audit staff confirmed unauthorized access to the private repository by a dismissed employee.",
+      "entities": [
+        "host:review-7"
+      ]
+    }
+  },
+  {
+    "expected": "benign",
+    "alert": {
+      "source": "Endpoint",
+      "title": "Executable found",
+      "severity": "Medium",
+      "description": "The publisher signature and checksum match the software inventory. An investigation ruled out malware infection.",
+      "entities": [
+        "host:review-8"
+      ]
+    }
+  },
+  {
+    "expected": "malicious",
+    "alert": {
+      "source": "Endpoint",
+      "title": "Executable found",
+      "severity": "Medium",
+      "description": "Forensic evidence shows the program altered invoices and diverted real payments to a criminal account.",
+      "entities": [
+        "host:review-8"
+      ]
+    }
+  }
+]

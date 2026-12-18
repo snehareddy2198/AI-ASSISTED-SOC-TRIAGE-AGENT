@@ -394,3 +394,19 @@ body { background: var(--canvas); }
 .session-exit { color:#76d9fa; font-size:13px; white-space:nowrap; background:none; border:0; cursor:pointer }
 
 .ai-assessment p.review-warning { background:#362b19; color:#ffda92; padding:10px; border-left:3px solid #ffba54 }
+
+.evidence-review {
+  margin: 12px 0;
+  padding: 14px 16px;
+  display: grid;
+  gap: 5px;
+  background: #2a231b;
+  border: 1px solid #805e32;
+  border-radius: 9px;
+  color: #f5dfc6;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.evidence-review strong { color: #ffca82; font-size: 15px; }
+.evidence-review p { margin: 0; line-height: 1.45; }
+.evidence-review small { color: #e1c5a5; font-size: 12px; }

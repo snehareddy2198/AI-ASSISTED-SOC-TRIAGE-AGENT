@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { z } from 'zod'
+import { assessEvidence } from './assessment.mjs'
 
 export const alertSchema = z.object({
   source: z.string().trim().min(1).max(100),
@@ -193,9 +194,21 @@ export function correlateAlerts(alerts, storyStates = {}, now = Date.now()) {
     const confidence = Math.min(98, 58 + Math.min(16, (group.length - 1) * 6) + Math.min(18, (sources.size - 1) * 9))
     const state = storyStates[id] ?? {}
     const technique = lead.technique || eventOrder.find((alert) => alert.technique)?.technique || 'Behavioral correlation'
-    const aiAssessment = group
-      .filter((alert) => alert.aiAnalysis?.status === 'complete')
-      .map((alert) => ({ ...alert.aiAnalysis.result, source: alert.source, alertTitle: alert.title, model: alert.aiAnalysis.model }))
+    const assessments = eventOrder.map(alert => {
+      const model = alert.aiAnalysis?.status === 'complete' ? alert.aiAnalysis.result : null
+      return { alert, model, decision: assessEvidence(alert, model) }
+    })
+    const signals = assessments.filter(item => item.decision.reason)
+      .sort((a, b) => Number(b.decision.verdict === 'malicious') - Number(a.decision.verdict === 'malicious')
+        || severityRank[b.alert.severity] - severityRank[a.alert.severity])
+    const leadSignal = signals[0]
+    const ruleReview = leadSignal ? {
+      ...leadSignal.decision, alertTitle: leadSignal.alert.title, source: leadSignal.alert.source,
+      modelVerdict: leadSignal.model?.verdict ?? null, count: signals.length,
+    } : null
+    const aiAssessment = assessments
+      .filter(item => item.model)
+      .map(({alert, model}) => ({ ...model, source: alert.source, alertTitle: alert.title, model: alert.aiAnalysis.model }))
       .sort((left, right) => severityRank[right.risk] - severityRank[left.risk] || right.confidence - left.confidence)[0] ?? null
     const aiStatus = aiAssessment ? 'complete' : group.some((alert) => alert.aiAnalysis?.status === 'pending') ? 'pending' : group.some((alert) => alert.aiAnalysis?.status === 'failed') ? 'failed' : 'not-started'
     const aiError = group.find((alert) => alert.aiAnalysis?.status === 'failed')?.aiAnalysis.error
@@ -209,6 +222,7 @@ export function correlateAlerts(alerts, storyStates = {}, now = Date.now()) {
       confidence,
       aiStatus,
       aiAssessment,
+      ruleReview,
       reviewRequired: group.some(alert => {
         const result = alert.aiAnalysis?.result
         return Boolean(result && (result.confidence < 60 || result.verdict === 'uncertain' ||
@@ -224,7 +238,7 @@ export function correlateAlerts(alerts, storyStates = {}, now = Date.now()) {
       status: state.status ?? 'Open',
       caseCreatedAt: state.caseCreatedAt ?? null,
       riskFactors: factors,
-      evidence: eventOrder.map((alert) => ({
+      evidence: assessments.map(({alert, decision}) => ({
         time: new Date(alert.timestamp).toISOString().slice(11, 19),
         timestamp: alert.timestamp,
         source: alert.source,
@@ -233,6 +247,7 @@ export function correlateAlerts(alerts, storyStates = {}, now = Date.now()) {
         detail: alert.description,
         type: alert.entities.map(entityType).find((type) => type === 'identity') ?? entityType(alert.entities[0]),
         aiAnalysis: alert.aiAnalysis ?? null,
+          triage: decision,
       })),
     }
   })

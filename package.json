@@ -8,6 +8,7 @@
     "secure": "node server/index.mjs --serve-client --secure",
     "evaluate": "node scripts/evaluate.mjs",
     "evaluate:sample": "node scripts/evaluate.mjs samples/evaluation.json",
+    "evaluate:all": "node scripts/evaluate.mjs samples/evaluation.json samples/review-set.json",
     "setup:tls": "node scripts/certificate.mjs",
     "https": "node server/index.mjs --serve-client --secure --https",
     "test:https": "node scripts/check-https.mjs",

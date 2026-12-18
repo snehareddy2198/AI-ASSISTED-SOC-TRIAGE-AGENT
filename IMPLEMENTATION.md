@@ -38,9 +38,15 @@ The endpoint is POST /api/wazuh with Authorization set to Bearer followed by a s
 
 The browser test covers login, CSV import, viewing a story, case creation, marking containment, logout and viewer restrictions. Backend tests also cover rejected access, rollback, wrong keys, Wazuh-shaped input, duplicate filtering and retention.
 
-## AI evaluation on 18 December 2026
+## Current AI evaluation
 
-Run `npm run evaluate:sample` with Ollama and llama3.2:3b. The input in samples/evaluation.json contains eight pairs of synthetic alerts. Within each pair the source, severity and title stay the same while the description changes. The model receives the normalized alert only. The evaluator holds back the reference label.
+See [the model and rule comparison](EVALUATION.md). The model receives no reference labels. For each event, server/assessment.mjs checks the same description used by the model. It checks for explicit confirmation and an indicator of compromise in the same sentence. Wording about negation, exercises or uncertainty can suppress this rule. A separate rule flags disputed high-priority activity that the model called benign. Both are text heuristics. They provide reasons for review, and cannot independently establish what occurred.
+
+The API computes recommendations when building a story. Old assessments retain their original model verdict. Only newly analyzed events use the revised prompt. For a single event, evidence[].triage holds the combined decision. At story level, ruleReview identifies the strongest matching event. The original aiAssessment still shows the highest-risk completed model output. No confidence percentage is assigned to a rule.
+
+## Earlier baseline on 18 December 2026
+
+The following historical results used the earlier prompt on samples/evaluation.json. The file contains eight pairs of synthetic alerts. Within each pair the source, severity and title stay the same while the description changes.
 
 | Reference | Predicted benign | Predicted suspicious | Predicted malicious | Uncertain |
 | --- | ---: | ---: | ---: | ---: |

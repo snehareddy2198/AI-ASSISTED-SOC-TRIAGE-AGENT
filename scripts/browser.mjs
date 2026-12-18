@@ -44,6 +44,11 @@ try {
   await page.locator('input[type=file]').setInputFiles({ name: 'review.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(low)) })
   await page.getByText('Cloud review check', {exact:true}).first().click()
   await page.getByText('Verify the evidence.', {exact:true}).waitFor()
+  const confirmed = { ...low, title: 'Account review', entities: ['host:review-2'], description: 'Audit confirmed unauthorized access.' }
+  await page.locator('input[type=file]').setInputFiles({ name: 'evidence.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(confirmed)) })
+  await page.getByText('Account review', { exact: true }).first().click()
+  await page.getByText('Review as malicious', { exact: true }).waitFor()
+  await page.getByText('Model verdict for this alert: benign', { exact: true }).waitFor()
   console.log('Chrome passed: login, CSV import, story, case, containment, logout and read-only viewer.')
 } finally {
   await browser?.close()
